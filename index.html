@@ -44,8 +44,10 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 .badge{display:inline-block;background:var(--chip);border-radius:8px;padding:2px 8px;font-size:14px;margin-right:6px}
 .badge.hot{background:var(--rose);color:#1a0f1f}
 .muted{color:var(--mute);font-size:14px}
-.paper{background:#fff;color:#000;font:16px/1.7 "Sarabun","TH Sarabun New",serif;padding:28px 30px;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.35);position:sticky;top:12px}
-@media(max-width:900px){.paper{position:static;padding:20px 16px}}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column;gap:10px}
+.side .actions{margin:0;flex:none}.side .muted{margin:0;flex:none}
+.paper{background:#fff;color:#000;font:16px/1.7 "Sarabun","TH Sarabun New",serif;padding:28px 30px;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:auto;min-height:0}
+@media(max-width:900px){.side{position:static;max-height:none}.paper{padding:20px 16px}}
 .paper .r{text-align:right}.paper p{margin:0 0 8px}
 .paper .v{background:#ffe3ea;border-radius:3px;padding:0 3px}
 .paper .v.empty{background:#ffd0d0;color:#b00}
@@ -140,13 +142,13 @@ table.list input,table.list select{min-height:38px;padding:6px 8px;font-size:15p
 </div>
 </div>
 
-<div>
-<div class="paper" id="r-paper"></div>
+<div class="side">
 <div class="actions">
 <button class="btn" id="r-export">ดาวน์โหลด DOCX</button>
 <button class="btn ghost" id="r-copy">คัดลอกข้อความ</button>
 </div>
 <p class="muted" id="r-fname"></p>
+<div class="paper" id="r-paper"></div>
 </div>
 </div>
 </section>
@@ -181,8 +183,7 @@ table.list input,table.list select{min-height:38px;padding:6px 8px;font-size:15p
 <div id="l-subs"></div>
 </div>
 </div>
-<div>
-<div class="paper" id="l-paper" style="font-size:15px"></div>
+<div class="side">
 <div class="actions">
 <button class="btn" id="l-export">ดาวน์โหลด XLSX</button>
 <button class="btn ghost" id="l-share" hidden>ส่งไฟล์ให้เพื่อน</button>
@@ -190,6 +191,7 @@ table.list input,table.list select{min-height:38px;padding:6px 8px;font-size:15p
 <button class="btn ghost" id="l-clear">ล้างฟอร์ม</button>
 </div>
 <p class="muted" id="l-fname"></p>
+<div class="paper" id="l-paper" style="font-size:15px"></div>
 </div>
 </div>
 </section>

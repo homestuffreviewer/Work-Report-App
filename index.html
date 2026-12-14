@@ -466,7 +466,7 @@ function paperLeave(){const f=lFields();const td=x=>x?esc(x):"";
 <p>กระผม/ดิฉัน พิจารณาแล้วไม่ขัดข้อง<br>..............................................<br>หน.พนง.งานกะชุดที่ ${V(f.X_SHIFT)} งพบ.สบบ.ฝปข.ทสภ.</p>`;
  const miss=[...L.swaps,...L.subs].filter(r=>r.p&&!person(r.p)?.pos).map(r=>person(r.p));
  if(miss.length)h+=`<p style="color:#b00;font-size:14px">ยังไม่มีตำแหน่งของ ${miss.map(p=>esc(p.ini)).join(", ")} ใส่ได้ที่แท็บรายชื่อ</p>`;
- $("l-paper").innerHTML=h;$("l-fname").textContent="ไฟล์: "+lFile()}
+ $("l-paper").innerHTML=h;$("l-fname").textContent="ไฟล์: "+lFile();if(typeof prepShare==="function")prepShare()}
 const lFile=()=>{const p=person(L.req);const [y,m]=L.month.split("-").map(Number);return `บันทึกข้อความ การลา เปลี่ยน-แทนกะ ${p?p.ini:""} ${MA[m-1]}${pad((y+543)%100)}.xlsx`};
 $("l-month").onchange=e=>{if(e.target.value){L.month=e.target.value;saveL();paperLeave()}};
 $("l-pos").onchange=e=>{L.pos=e.target.value;const p=person(L.req);if(p&&e.target.value){p.pos=e.target.value}saveL();paperLeave()};
@@ -475,8 +475,12 @@ const leaveBlob=()=>fill(TPL.l,["xl/worksheets/sheet1.xml","xl/workbook.xml"],lF
 $("l-export").onclick=async()=>download(lFile(),await leaveBlob());
 $("l-clear").onclick=()=>{const keep=L.req;L=LB();L.req=keep;saveL();renderLeave();toast("ล้างฟอร์มแล้ว")};
 $("l-copy").onclick=async()=>{try{await navigator.clipboard.writeText($("l-paper").innerText);toast("คัดลอกแล้ว")}catch(e){toast("คัดลอกไม่ได้")}};
-try{const tf=new File([new Blob(["x"])],"a.xlsx");if(navigator.canShare&&navigator.canShare({files:[tf]})&&!window.claude)$("l-share").hidden=false}catch(e){}
-$("l-share").onclick=async()=>{try{const f=new File([await leaveBlob()],lFile(),{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});await navigator.share({files:[f],title:lFile()})}catch(e){if(e.name!=="AbortError")toast("ส่งไม่ได้ ใช้ปุ่มดาวน์โหลดแทน")}};
+const XT="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";let shareFile=null,shareT=0;
+const canShareX=()=>{try{return !!(navigator.share&&navigator.canShare&&navigator.canShare({files:[new File([new Blob(["x"])],"a.xlsx",{type:XT})]}))}catch(e){return false}};
+function prepShare(){if(!canShareX())return;clearTimeout(shareT);shareFile=null;shareT=setTimeout(async()=>{try{shareFile=new File([await leaveBlob()],lFile(),{type:XT})}catch(e){}},250)}
+if(canShareX()&&!window.claude)$("l-share").hidden=false;
+$("l-share").onclick=()=>{if(!shareFile){toast("กำลังเตรียมไฟล์ กดอีกครั้ง");prepShare();return}
+ navigator.share({files:[shareFile],title:shareFile.name}).catch(e=>{if(e&&e.name==="AbortError")return;toast("เครื่องนี้ส่งไฟล์ Excel ผ่านปุ่มนี้ไม่ได้ ให้กดดาวน์โหลด แล้วส่งไฟล์ทาง LINE หรืออีเมลแทน")})};
 
 // ---------- calendar ----------
 let calM=ymd(now).slice(0,7);

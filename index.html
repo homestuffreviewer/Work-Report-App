@@ -198,7 +198,7 @@ table.list input,table.list select{min-height:38px;padding:6px 8px;font-size:15p
 <section id="tab-cal" hidden>
 <div class="card">
 <div class="row" style="align-items:end">
-<div style="flex:0 1 220px"><label for="c-month">เดือน</label><input type="month" id="c-month"></div>
+<div style="flex:1 1 320px"><label for="c-month">เดือน</label><div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><button class="btn ghost" id="c-prev" aria-label="เดือนก่อน" style="flex:0 0 auto">‹</button><div id="c-label" style="flex:1 1 auto;text-align:center;font-weight:600;font-size:18px"></div><button class="btn ghost" id="c-next" aria-label="เดือนถัดไป" style="flex:0 0 auto">›</button><button class="btn ghost sm" id="c-today" style="flex:0 0 auto">เดือนนี้</button></div><input type="month" id="c-month" hidden></div>
 <div class="muted" style="flex:2 1 300px">ตัวเลขสีชมพูคือผลัดกะเช้า ตัวถัดมาคือผลัดกะเย็น วันที่มีกรอบคือวันที่ผลัดของคุณเข้าเวร</div>
 </div>
 </div>
@@ -473,12 +473,13 @@ $("l-share").onclick=async()=>{try{const f=new File([await leaveBlob()],lFile(),
 
 // ---------- calendar ----------
 let calM=ymd(now).slice(0,7);
-function renderCal(){$("c-month").value=calM;const [y,m]=calM.split("-").map(Number);const first=new Date(y,m-1,1,12);const days=new Date(y,m,0).getDate();const me=person(S.meId);const today=ymd(now);
+function renderCal(){$("c-month").value=calM;const [y,m]=calM.split("-").map(Number);$("c-label").textContent=MF[m-1]+" "+(y+543);const first=new Date(y,m-1,1,12);const days=new Date(y,m,0).getDate();const me=person(S.meId);const today=ymd(now);
  let h=WD.map(w=>`<div class="h">${w}</div>`).join("")+"<div class='h'></div>".repeat(first.getDay());
  for(let d=1;d<=days;d++){const s=`${y}-${pad(m)}-${pad(d)}`;const ms=morningShift(s),ns=nightShift(s);const mine=me&&(ms==me.shift||ns==me.shift);const done=S.history.filter(x=>x.date===s);
   h+=`<div class="${mine?"me ":""}${s===today?"today":""}"><div class="d">${d}</div><span class="m">${ms}</span> · ${ns}${mine?`<div class="muted">${ms==me.shift?"เช้า":"เย็น"}</div>`:""}${done.length?`<div>✓ ${done.map(x=>x.type==="m"?"ช":"ย").join("")}</div>`:""}</div>`}
  $("c-grid").innerHTML=h;
  $("c-hist").innerHTML=S.history.length?`<div class="scroll"><table class="list stack"><thead><tr><th>วันเข้าเวร</th><th>กะ</th><th>E‑Manifest</th><th>เที่ยวบิน</th><th>ส่งเวรให้</th><th></th></tr></thead><tbody>${S.history.map((x,i)=>`<tr><td>${esc(thShort(x.date))}</td><td>${x.type==="m"?"เช้า":"เย็น"}</td><td>${esc(x.eman)}</td><td>${esc(x.total||"")}</td><td>${esc(x.next)}</td><td><button class="btn ghost sm" data-open="${i}">เปิด</button></td></tr>`).join("")}</tbody></table></div>`:"ยังไม่มี ทุกครั้งที่ดาวน์โหลดรายงาน จะบันทึกไว้ที่นี่";}
+const shiftM=n=>{let[y,m]=calM.split("-").map(Number);m+=n;while(m>12){m-=12;y++}while(m<1){m+=12;y--}calM=y+"-"+pad(m);renderCal()};$("c-prev").onclick=()=>shiftM(-1);$("c-next").onclick=()=>shiftM(1);$("c-today").onclick=()=>{calM=ymd(new Date()).slice(0,7);renderCal()};
 $("c-month").onchange=e=>{if(e.target.value){calM=e.target.value;renderCal()}};
 $("c-hist").onclick=e=>{const b=e.target.closest("[data-open]");if(!b)return;const x=S.history[+b.dataset.open];R.date=x.date;R.type=x.type;R.eman=x.eman||"";R._prevManual=R._nextManual=false;location.hash="report"};
 

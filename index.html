@@ -234,8 +234,9 @@ table.list input,table.list select{min-height:38px;padding:6px 8px;font-size:15p
 </div>
 <div class="card">
 <div class="row" style="align-items:center"><h2 style="margin:0">หัวข้อการปฏิบัติงาน</h2><span class="muted" id="k-count" style="flex:0 0 auto"></span></div>
-<div class="actions" style="margin:10px 0 4px"><button type="button" class="btn sm" id="k-usual">เติมช่องที่ว่างตามปกติ</button><button type="button" class="btn ghost sm" id="k-clear">ล้างใบนี้</button></div>
-<p class="hint" style="margin-bottom:12px">กด √ หรือ − กดซ้ำเพื่อเอาออก ช่องเวลาเว้นว่างได้ บันทึกในเครื่องนี้ทันที</p>
+<div class="actions" style="margin:10px 0 4px"><button type="button" class="btn ghost sm" id="k-clear">คืนค่าเริ่มต้น</button></div>
+<p class="hint" style="margin-bottom:12px">ติ๊กค่าปกติของกะไว้ให้แล้ว ตรวจและแก้ข้อที่ต่างไปก่อนส่ง กดซ้ำเพื่อเว้นว่าง ช่องเวลาเว้นว่างได้</p>
+<p class="warn" id="k-warn" hidden>ข้อ 12 ยังใส่จำนวนชุดไม่ครบ</p>
 <div id="k-items"></div>
 </div>
 <div class="card">
@@ -593,7 +594,7 @@ async function exportAocc(){const f=aFields();const lines=i9Lines();const miss=[
 $("r-copy").onclick=async()=>{try{await navigator.clipboard.writeText($("r-paper").innerText);toast("คัดลอกแล้ว")}catch(e){toast("คัดลอกไม่ได้")}};
 
 // ---------- MTB checklist (form P-2) ----------
-// [key, text lines]; the wording follows the paper form exactly
+// [key, text lines]; the wording follows the paper form
 const CK=[["1",["1).การตรวจสอบเที่ยวบินทำการบินเก็บเงินสด โดยบันทึกในระบบ Flight Releaseเรียบร้อย ครบถ้วน"]],
 ["2",["2).การตรวจสอบและรวบรวมใบปล่อยอากาศยาน รายละเอียดถูกต้อง ครบถ้วน"]],
 ["3",["3).การตรวจสอบ Checklist (เอกสารที่ งพบ P-1) ของพนักงานในผลัด เรียบร้อย ครบถ้วน"]],
@@ -603,7 +604,7 @@ const CK=[["1",["1).การตรวจสอบเที่ยวบินท
 ["7",["7). การตรวจสอบการลงบันทึกข้อมูลเที่ยวบินประจำวันโดยการ Approve ในระบบ ISS CORE เรียบร้อย ครบถ้วน"]],
 ["8",["8). การตรวจสอบการลงบันทึกข้อมูลรายงานเที่ยวบินประจำวันในระบบ ISS Daily Report ถูกต้อง ครบถ้วน"]],
 ["9",["9). การสรุปจำนวนเที่ยวบินประจำวันในระบบ ISS Daily Report ถูกต้องตรงกับจำนวนเที่ยวบินในหัวข้อ Report ของระบบiFIMS"]],
-["10",["10). การตรวจสอบการลงบันทึกเที่ยวบินประจำวันดำเนินการเสร็จรียบร้อยก่อนเวลา 04.00 น.(ของวันถัดไป)"]],
+["10",["10). การตรวจสอบการลงบันทึกเที่ยวบินประจำวันดำเนินการเสร็จเรียบร้อยก่อนเวลา 04.00 น.(ของวันถัดไป)"]],
 ["11",["11). มีการแก้ไขเที่ยวบินวันเก่าเพิ่มเติมหลังจากการประมวลผลข้อมูลประจำวันเวลา 04.00 น.(ของวันถัดไป) จำนวน {n11} เที่ยวบิน","เที่ยวบินที่{f11}และดำเนินการแจ้ง หน.ชุดงานกะงพบฯAOCC รายงานต่อ หน.งพบ.สบบ.ฝปข.ทสภ ทราบ"]],
 ["da",["ชุดเอกสารขาเข้าภายในประเทศ (Domestic Arrival)"]],["dd",["ชุดเอกสารขาออกภายในประเทศ (Domestic Departure)"]],
 ["ia",["ชุดเอกสารขาเข้าระหว่างประเทศ (International Arrival)"]],["id",["ชุดเอกสารขาออกระหว่างประเทศ (International Departure)"]],
@@ -611,8 +612,9 @@ const CK=[["1",["1).การตรวจสอบเที่ยวบินท
 const CK12="12). การตรวจนับชุดเอกสารรายงานท่าอากาศยาน (ARF) (Manual) ประจำวัน สรุปดังนี้";
 const isArf=k=>/^[di][ad]$/.test(k);
 const CKIN={11:[["n11","จำนวนเที่ยวบิน","0"],["f11","เที่ยวบินที่",""]],13:[["n13","จำนวน (ลำ)",""]]};
-// what each shift normally marks, taken from the user's sample sheets; "" stays blank on paper
-const ckUsual=(k,t,c)=>isArf(k)?(c.x[k]?"y":t==="m"?"n":""):["6","10","11","13"].includes(k)?(t==="n"?"n":""):"y";
+// marks each sheet starts with, as the user set them; a mark changed by hand is stored and wins, "" meaning left blank
+const ckDef=(k,t)=>k==="6"||k==="11"||k==="13"||(t==="m"&&(k==="10"||isArf(k)))?"n":"y";
+const ckMark=(c,k)=>c.v[k]??ckDef(k,K.t);
 const K={d:R.date,t:R.type};
 const ckKey=()=>K.d+"|"+K.t;
 // v: marks (y = √, n = −), tm: times, x: numbers and flight names
@@ -624,32 +626,32 @@ const ckPos=p=>{const m=/^(จนท|จทส)\.ปกท\.(\d)/.exec(p&&p.pos|
 const ckFile=()=>{const x=th(K.d);return `MTB CHECKLIST ${K.t==="m"?"0800-1700":"1700-0800"} ${x.d} ${x.m}${x.y}`};
 $("k-items").innerHTML=CK.map(([k,ls])=>{const lab=ls.map(l=>l.replace("{n11}","…").replace("{f11}","…").replace("{n13}","…")).join(" ");
  return (k==="da"?`<div class="ci">${esc(CK12)}</div>`:"")+`<div class="ci" data-k="${k}"><div>${esc(lab)}</div><div class="c"><div class="seg"><button type="button" data-v="y" aria-label="ข้อ ${k} ตรวจแล้ว">√</button><button type="button" data-v="n" aria-label="ข้อ ${k} ขีด">−</button></div><input type="time" data-tm="${k}" aria-label="เวลา ข้อ ${k}">${(isArf(k)?[[k,"จำนวน (ชุด)",""]]:CKIN[k]||[]).map(([f,l,p])=>`<input data-x="${f}" ${f==="f11"?'style="flex:1 1 160px"':'inputmode="numeric"'} placeholder="${l}${p?" "+p:""}" aria-label="${l} ${isArf(k)?esc(lab):"ข้อ "+k}">`).join("")}</div></div>`}).join("");
-$("k-items").onclick=e=>{const b=e.target.closest(".seg button");if(!b)return;const k=b.closest(".ci").dataset.k;ckSet(c=>{c.v[k]=c.v[k]===b.dataset.v?"":b.dataset.v});renderCheck()};
+$("k-items").onclick=e=>{const b=e.target.closest(".seg button");if(!b)return;const k=b.closest(".ci").dataset.k;ckSet(c=>{c.v[k]=ckMark(c,k)===b.dataset.v?"":b.dataset.v});renderCheck()};
 $("k-items").oninput=e=>{const {tm,x}=e.target.dataset;if(tm)ckSet(c=>{c.tm[tm]=e.target.value});
  else if(x)ckSet(c=>{const val=x==="f11"?e.target.value:num(e.target.value);e.target.value=val;c.x[x]=val;
   // entering a document count is the check itself
-  if(isArf(x))c.v[x]=val?"y":c.v[x]==="y"?"":c.v[x]});
+  if(isArf(x)){if(val)c.v[x]="y";else delete c.v[x]}});
  renderCheck()};
 $("k-note").oninput=e=>{ckSet(c=>{c.note=e.target.value});paperCheck()};
 $("k-date").onchange=e=>{if(e.target.value){K.d=e.target.value;renderCheck()}};
 $("k-type").onclick=e=>{const b=e.target.closest("button");if(b){K.t=b.dataset.v;renderCheck()}};
-$("k-usual").onclick=()=>{ckSet(c=>{for(const [k] of CK)if(!c.v[k])c.v[k]=ckUsual(k,K.t,c)});renderCheck()};
-$("k-clear").onclick=e=>{const b=e.target;const off=()=>{clearTimeout(b._t);b.textContent="ล้างใบนี้";delete b.dataset.sure};
- if(b.dataset.sure!==ckKey()){off();b.dataset.sure=ckKey();b.textContent="กดอีกครั้งเพื่อล้าง";b._t=setTimeout(off,3000);return}
+$("k-clear").onclick=e=>{const b=e.target;const off=()=>{clearTimeout(b._t);b.textContent="คืนค่าเริ่มต้น";delete b.dataset.sure};
+ if(b.dataset.sure!==ckKey()){off();b.dataset.sure=ckKey();b.textContent="กดอีกครั้งเพื่อล้างที่แก้ไว้";b._t=setTimeout(off,3000);return}
  off();if(S.chk)delete S.chk[ckKey()];save();renderCheck()};
 $("k-print").onclick=()=>window.print();
 function renderCheck(){const c=ck(),sh=ckShift();
  $("k-date").value=K.d;document.querySelectorAll("#k-type button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===K.t));
  $("k-shift").textContent=sh;
  picker($("k-me"),{shift:sh,value:ckMe()?.id,fmt:lName,onPick:id=>{ckSet(x=>{x.me=id});renderCheck()}});
- for(const r of $("k-items").querySelectorAll(".ci[data-k]"))r.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",c.v[r.dataset.k]===b.dataset.v));
+ for(const r of $("k-items").querySelectorAll(".ci[data-k]"))r.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",ckMark(c,r.dataset.k)===b.dataset.v));
  for(const i of $("k-items").querySelectorAll("input"))if(document.activeElement!==i)i.value=(i.dataset.tm?c.tm[i.dataset.tm]:c.x[i.dataset.x])||"";
  if(document.activeElement!==$("k-note"))$("k-note").value=c.note;
- const n=v=>CK.filter(([k])=>(c.v[k]||"")===v).length;$("k-count").textContent=`√ ${n("y")} · − ${n("n")} · ว่าง ${n("")}`;
+ const n=v=>CK.filter(([k])=>ckMark(c,k)===v).length;$("k-count").textContent=`√ ${n("y")} · − ${n("n")} · ว่าง ${n("")}`;
+ $("k-warn").hidden=!CK.some(([k])=>isArf(k)&&ckMark(c,k)==="y"&&!c.x[k]);
  paperCheck()}
 function paperCheck(){const c=ck(),p=ckMe(),x=th(K.d);
  const dots=n=>".".repeat(n);const put=l=>esc(l).replace("{n11}",()=>esc(c.x.n11||"0")).replace("{f11}",()=>c.x.f11?" "+esc(c.x.f11)+" ":dots(31)).replace("{n13}",()=>c.x.n13?" "+esc(c.x.n13)+" ":dots(15));
- const ln=(h,k,f)=>`<div class="ln${f?" f":""}"><div>${h}</div><div class="mk">${k?{y:"√",n:"−"}[c.v[k]]||"":""}</div><div>${k?esc((c.tm[k]||"").replace(":",".")):""}</div></div>`;
+ const ln=(h,k,f)=>`<div class="ln${f?" f":""}"><div>${h}</div><div class="mk">${k?{y:"√",n:"−"}[ckMark(c,k)]||"":""}</div><div>${k?esc((c.tm[k]||"").replace(":",".")):""}</div></div>`;
  const bo=(on,t)=>`<span style="white-space:nowrap"><span class="bo">${on?"√":"&nbsp;"}</span>${t}</span>`;
  let rows="";for(const [k,ls] of CK){if(k==="da")rows+=ln(CK12);
   rows+=isArf(k)?ln(`<span style="flex:0 0 58%;padding-left:3%">- ${esc(ls[0])}</span><span style="flex:0 0 6%">จำนวน</span><span style="flex:0 0 13%;text-align:center">${esc(c.x[k]||"")}</span><span>ชุด</span>`,k):ls.map((l,i)=>ln(`<span>${put(l)}</span>`,i?"":k,k==="1")).join("");

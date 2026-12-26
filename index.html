@@ -253,7 +253,7 @@ table.list input,table.list select{min-height:38px;padding:6px 8px;font-size:15p
 </div>
 </div>
 <div class="side">
-<div class="actions"><button class="btn" id="k-print">พิมพ์ / บันทึกเป็น PDF</button><button class="btn ghost" id="k-printall" hidden>พิมพ์ / PDF ครบชุด A-4, A-1, A-2, A-3</button></div>
+<div class="actions"><button class="btn" id="k-printall" hidden>พิมพ์ / PDF ครบชุด 4 ใบ</button><button class="btn" id="k-print">พิมพ์ / บันทึกเป็น PDF</button></div>
 <p class="muted" id="k-fname"></p>
 <div class="p2wrap" id="k-paper"></div>
 </div>
@@ -764,7 +764,7 @@ function renderCheck(){const f=ckForm(),fm=FORMS[f],c=ck(),sh=ckShift(),isAo=K.b
  if($("k-items").dataset.f!==f)buildItems(f);
  $("k-date").value=K.d;for(const [id,v] of [["k-type",K.t],["k-bld",K.b],["k-form",K.f]])document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
  $("k-formbox").hidden=$("k-printall").hidden=$("k-fpos").hidden=!isAo;$("k-hhint").hidden=!fm.staff;
- $("k-print").textContent=isAo?`พิมพ์ / PDF เฉพาะ ${f}`:"พิมพ์ / บันทึกเป็น PDF";
+ $("k-print").classList.toggle("ghost",isAo);$("k-print").textContent=isAo?`เฉพาะใบ ${f}`:"พิมพ์ / บันทึกเป็น PDF";
  $("k-mel").textContent=(fm.staff?"พนักงานผู้ตรวจสอบ (ไม่เกิน 3 คน ใช้ร่วมกันทั้ง A-1 ถึง A-3) · ผลัด ":"ผู้ตรวจสอบ · ผลัด ")+sh;
  $("k-me").hidden=!!fm.staff;$("k-team").hidden=!fm.staff;
  if(fm.staff)teamPicker($("k-team"));else picker($("k-me"),{shift:sh,value:ckMe()?.id,fmt:lName,onPick:id=>{ckSet(x=>{x.me=id});renderCheck()}});
@@ -806,13 +806,13 @@ function sheet(f,lines){const fm=FORMS[f],c=ck(f),p=ckMe(),x=th(K.d);
 <div class="ft" style="text-align:right;padding-right:3%">อัพเดท วันที่ 22 ส.ค.67/RS</div></div>`
  :`<div class="bx"><div class="hd g">${fm.title}</div>${[0,1,2].map(i=>who(team[i],sName)).join("")}${when}
 <div class="how${f==="A-3"?"":" nb"}">วิธีดำเนินการ 1. ${HOW} และ ในช่องส่งเวร</div>${f==="A-3"?"":`<div class="how nb" style="padding-left:8%">2. ให้แสดงเครื่องหมาย <b>−</b> ในช่องที่ไม่มีข้อมูลทำการบิน ณ วันและเวลาที่ปฏิบัติงาน</div><div class="hd g" style="border-top:calc(var(--u)*1.2) solid #000">${fm.head}</div>`}
-${f==="A-3"?lab("หัวข้อตรวจสอบการปฏิบัติงานตำแหน่ง Type Z ( Permit/Aircraft Rotation)","g"):lab("1.รายละเอียดการตรวจสอบข่าวสารการบินเที่ยวบินขาเข้าในระบบ iFIMS จากระบบ AFTN","f")}${rows}${note(f==="A-3"?"รายละเอียดเพิ่มเติมระบุ":"รายละเอียดเพิ่มเติม/เรื่องส่งเวร ระบุ")}</div>${fm.foot?`<div class="ft out">${fm.foot}</div>`:""}`;
+${f==="A-3"?lab("หัวข้อตรวจสอบการปฏิบัติงานตำแหน่ง Type Z ( Permit/Aircraft Rotation)","g"):lab("1.รายละเอียดการตรวจสอบข่าวสารการบินเที่ยวบิน"+fm.name+"ในระบบ iFIMS จากระบบ AFTN","f")}${rows}${note(f==="A-3"?"รายละเอียดเพิ่มเติมระบุ":"รายละเอียดเพิ่มเติม/เรื่องส่งเวร ระบุ")}</div>${fm.foot?`<div class="ft out">${fm.foot}</div>`:""}`;
  return `<div class="p2 ${f==="P-2"?"":"ao"}" style="--row:${fm.row};--hr:${f==="A-4"?17.9:17.6};--side:${fm.side};--n:${labels.length};--who:${fm.who};--lines:${fm.note}"><div class="no">เอกสารที่ งพบ. ${f}</div>${body}</div>`}
 // a long note grows past the form's ruled lines; measure it in the preview and add a rule for each extra line
 function sheetHtml(f){const out=$("k-paper"),n=FORMS[f].note;out.innerHTML=sheet(f,n);
  const nl=out.querySelector(".nl"),need=Math.max(n,Math.round(nl.offsetHeight/parseFloat(getComputedStyle(nl).lineHeight))||n);
  return out.innerHTML=need>n?sheet(f,need):out.innerHTML}
-function paperCheck(){$("print-root").innerHTML=sheetHtml(ckForm());$("k-fname").textContent="ไฟล์: "+ckFile()+".pdf";
+function paperCheck(){$("print-root").innerHTML=sheetHtml(ckForm());$("k-fname").textContent="ไฟล์: "+ckFile(true)+".pdf"+(K.b==="AOCC"?" (ครบชุด)":"");
  // browsers use the page title as the suggested PDF name
  document.title=ckFile()}
 

@@ -113,6 +113,8 @@ table.list input,table.list select{min-height:38px;padding:6px 8px;font-size:15p
 .p2 .how{border-top:calc(var(--u)*1.2) solid #000;padding:0 calc(var(--u)*2)}.p2 .how.nb{border:0}.p2 .ft.out{border:0;white-space:nowrap}
 .p2+.p2{break-before:page}
 #print-root{display:none}
+/* laid out off screen while a PDF is drawn from it */
+#pdf-root{position:fixed;top:0;left:-9999px;visibility:hidden}#pdf-root .p2{--u:2px}
 @page p2{size:A4;margin:0}
 @media print{body[data-tab=check]{background:#fff;page:p2}body[data-tab=check]>*{display:none!important}body[data-tab=check]>#print-root{display:block!important}#print-root .p2{--u:1pt}}
 .ci{border-top:1px solid var(--line);padding:10px 0}.ci:first-child{border:0;padding-top:0}
@@ -258,7 +260,8 @@ table.list input,table.list select{min-height:38px;padding:6px 8px;font-size:15p
 </div>
 </div>
 <div class="side">
-<div class="actions"><button class="btn" id="k-printall" hidden>พิมพ์ / PDF ครบชุด 4 ใบ</button><button class="btn" id="k-print">พิมพ์ / บันทึกเป็น PDF</button></div>
+<div class="actions" id="k-all" hidden><button class="btn" id="k-pdfall">บันทึก PDF ครบชุด 4 ใบ</button><button class="btn ghost" id="k-printall">พิมพ์ครบชุด 4 ใบ</button></div>
+<div class="actions"><button class="btn" id="k-pdf">บันทึกเป็น PDF</button><button class="btn ghost" id="k-print">พิมพ์</button></div>
 <p class="muted" id="k-fname"></p>
 <div class="p2wrap" id="k-paper"></div>
 </div>
@@ -364,6 +367,7 @@ table.list input,table.list select{min-height:38px;padding:6px 8px;font-size:15p
 </main>
 <div class="toast" id="toast"></div>
 <div id="print-root"></div>
+<div id="pdf-root" aria-hidden="true"></div>
 
 <script>/*!
 
@@ -1586,10 +1590,11 @@ function renderCheck() {
   setSeg("k-type", K.t);
   setSeg("k-bld", K.b);
   setSeg("k-form", K.f);
-  for (const id of ["k-formbox", "k-printall", "k-fpos"]) $(id).hidden = !isAo;
+  for (const id of ["k-formbox", "k-all", "k-fpos"]) $(id).hidden = !isAo;
   $("k-hhint").hidden = !fm.staff;
-  $("k-print").classList.toggle("ghost", isAo);
-  $("k-print").textContent = isAo ? `เฉพาะใบ ${f}` : "พิมพ์ / บันทึกเป็น PDF";
+  $("k-pdf").classList.toggle("ghost", isAo);
+  $("k-pdf").textContent = isAo ? `บันทึก PDF เฉพาะ ${f}` : "บันทึกเป็น PDF";
+  $("k-print").textContent = isAo ? `พิมพ์เฉพาะ ${f}` : "พิมพ์";
   $("k-mel").textContent =
     (fm.staff ? "พนักงานผู้ตรวจสอบ (ไม่เกิน 3 คน ใช้ร่วมกันทั้ง A-1 ถึง A-3) · ผลัด " : "ผู้ตรวจสอบ · ผลัด ") + team;
   $("k-me").hidden = !!fm.staff;
@@ -1686,12 +1691,26 @@ $("k-print").onclick = () => {
 };
 // all four AOCC sheets in one file, in the order the samples use
 $("k-printall").onclick = () => {
-  const html = AFORMS.map(sheetHtml).join("");
+  const html = AFORMS.map(sheetHtml);
   renderCheckPaper();
-  $("print-root").innerHTML = html;
+  $("print-root").innerHTML = html.join("");
   document.title = ckFile(true);
   window.print();
 };
+
+async function savePdf(b, forms, name) {
+  const html = forms.map(sheetHtml);
+  renderCheckPaper();
+  b.disabled = true;
+  try {
+    await download(name + ".pdf", await sheetsPdf(html));
+  } catch (e) {
+    toast("ทำไฟล์ PDF ไม่สำเร็จ ใช้ปุ่มพิมพ์แล้วเลือกบันทึกเป็น PDF แทนได้");
+  }
+  b.disabled = false;
+}
+$("k-pdf").onclick = (e) => savePdf(e.target, [ckForm()], ckFile());
+$("k-pdfall").onclick = (e) => savePdf(e.target, AFORMS, ckFile(true));
 
 // ---------- the printed sheet ----------
 // one A4 page; noteLines = ruled lines for the note, raised by sheetHtml when it needs more
@@ -1808,6 +1827,143 @@ function renderCheckPaper() {
   $("print-root").innerHTML = sheetHtml(ckForm());
   $("k-fname").textContent = `ไฟล์: ${ckFile(true)}.pdf${K.b === "AOCC" ? " (ครบชุด)" : ""}`;
   document.title = ckFile(); // browsers use the page title as the suggested PDF name
+}
+
+// ---------- PDF without the print window ----------
+// The browser can't save a PDF by itself, so each sheet is drawn on a canvas (which shapes Thai text correctly)
+// and becomes one A4 picture in the file.
+const A4 = [595.28, 841.89]; // points
+const PDF_DPI = 300;
+
+// draw what the checklists use: backgrounds, borders, text and underlines
+function drawElement(ctx, el, left, top) {
+  const css = getComputedStyle(el);
+  const box = el.getBoundingClientRect();
+  const [x, y, w, h] = [box.left - left, box.top - top, box.width, box.height];
+  if (css.backgroundColor !== "rgba(0, 0, 0, 0)") {
+    ctx.fillStyle = css.backgroundColor;
+    ctx.fillRect(x, y, w, h);
+  }
+  const edges = {
+    Top: (b) => [x, y + b / 2, x + w, y + b / 2],
+    Bottom: (b) => [x, y + h - b / 2, x + w, y + h - b / 2],
+    Left: (b) => [x + b / 2, y, x + b / 2, y + h],
+    Right: (b) => [x + w - b / 2, y, x + w - b / 2, y + h],
+  };
+  for (const [side, at] of Object.entries(edges)) {
+    const width = parseFloat(css[`border${side}Width`]);
+    if (!width) continue;
+    const [x1, y1, x2, y2] = at(width);
+    const dotted = css[`border${side}Style`] === "dotted";
+    ctx.lineWidth = width;
+    ctx.lineCap = dotted ? "round" : "butt";
+    ctx.setLineDash(dotted ? [0, width * 2] : []);
+    ctx.strokeStyle = css[`border${side}Color`];
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  for (const node of el.childNodes) {
+    if (node.nodeType === Node.ELEMENT_NODE) drawElement(ctx, node, left, top);
+    else if (node.nodeType === Node.TEXT_NODE) drawText(ctx, node, css, left, top);
+  }
+}
+function drawText(ctx, node, css, left, top) {
+  // split the text where the browser wrapped it
+  const lines = [];
+  const range = document.createRange();
+  for (let i = 0; i < node.length; i++) {
+    range.setStart(node, i);
+    range.setEnd(node, i + 1);
+    const box = range.getClientRects()[0];
+    const ch = node.data[i];
+    const line = lines.at(-1);
+    if (/\s/.test(ch)) {
+      if (box?.width && line) line.text += " ";
+    } else if (!line || (box?.width && box.top - line.top > box.height / 2)) {
+      if (box) lines.push({ text: ch, x: box.left, top: box.top });
+    } else line.text += ch;
+  }
+  const size = parseFloat(css.fontSize);
+  ctx.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+  ctx.fillStyle = css.color;
+  for (const { text, x, top: lineTop } of lines) {
+    const m = ctx.measureText(text);
+    const base = lineTop - top + m.fontBoundingBoxAscent;
+    ctx.fillText(text, x - left, base);
+    if (node.parentElement.closest("u")) ctx.fillRect(x - left, base + size * 0.1, ctx.measureText(text.trimEnd()).width, size * 0.05);
+  }
+}
+async function sheetJpeg(sheetEl) {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = A4.map((n) => Math.round((n / 72) * PDF_DPI));
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // a sheet stretched by a long note is shrunk to stay on one page
+  const box = sheetEl.getBoundingClientRect();
+  const scale = Math.min(canvas.width / box.width, canvas.height / box.height);
+  ctx.translate((canvas.width - box.width * scale) / 2, 0);
+  ctx.scale(scale, scale);
+  drawElement(ctx, sheetEl, box.left, box.top);
+  const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.9));
+  return { width: canvas.width, height: canvas.height, data: new Uint8Array(await blob.arrayBuffer()) };
+}
+// the smallest PDF that shows one full-page picture per page
+function picturesPdf(pages) {
+  const parts = [];
+  const offsets = [];
+  let length = 0;
+  const add = (x) => {
+    const bytes = typeof x === "string" ? new TextEncoder().encode(x) : x;
+    parts.push(bytes);
+    length += bytes.length;
+  };
+  const object = (dict, stream) => {
+    offsets.push(length);
+    add(`${offsets.length} 0 obj\n${dict}\n`);
+    if (stream) {
+      add("stream\n");
+      add(stream);
+      add("\nendstream\n");
+    }
+    add("endobj\n");
+  };
+  const size = A4.join(" ");
+  const draw = `q ${A4[0]} 0 0 ${A4[1]} 0 0 cm /P Do Q`;
+  add("%PDF-1.4\n");
+  object("<< /Type /Catalog /Pages 2 0 R >>");
+  object(`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(" ")}] >>`);
+  pages.forEach((p, i) => {
+    const n = 3 + i * 3; // page, its drawing commands, its picture
+    object(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${size}] /Contents ${n + 1} 0 R /Resources << /XObject << /P ${n + 2} 0 R >> >> >>`,
+    );
+    object(`<< /Length ${draw.length} >>`, draw);
+    object(
+      `<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.data.length} >>`,
+      p.data,
+    );
+  });
+  const start = length;
+  const entries = offsets.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`);
+  add(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n${entries.join("")}`);
+  add(`trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
+  return new Blob(parts, { type: "application/pdf" });
+}
+async function sheetsPdf(html) {
+  const root = $("pdf-root");
+  root.innerHTML = html.join("");
+  try {
+    await document.fonts.load("16px P2Sarabun", "ก");
+    await document.fonts.ready;
+    const pages = [];
+    for (const el of root.children) pages.push(await sheetJpeg(el));
+    return picturesPdf(pages);
+  } finally {
+    root.innerHTML = "";
+  }
 }
 
 // ==================== 9. leave and shift swap form (tab "leave") ====================

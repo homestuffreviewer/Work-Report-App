@@ -1,0 +1,13 @@
+{
+  "name": "work-report-app-tests",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check-data": "node check-data.js",
+    "test": "node --test",
+    "update-golden": "UPDATE_GOLDEN=1 node --test app.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
